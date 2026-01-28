@@ -1,0 +1,377 @@
+<div id="lobby">
+    <div id="lobby-content">
+        <h1 style="color: #ffcc00; text-shadow: 2px 2px #000;">FREE FIRE CLONE</h1>
+        <div id="character-preview">
+            <p style="color: white;">Nhân vật: <span id="char-name">Chiến binh</span></p>
+        </div>
+        <button id="start-btn">BẮT ĐẦU</button>
+    </div>
+</div>
+
+<style>
+    #lobby {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: linear-gradient(to bottom, #1a2a6c, #b21f1f, #fdbb2d);
+        display: flex; justify-content: center; align-items: center; z-index: 100;
+    }
+    #lobby-content { text-align: center; }
+    #start-btn {
+        padding: 15px 50px; font-size: 24px; background: #ff4500;
+        color: white; border: none; border-radius: 5px; cursor: pointer;
+        box-shadow: 0 5px #900; font-weight: bold;
+    }
+    #start-btn:active { transform: translateY(4px); box-shadow: 0 2px #900; }
+</style>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FF Pro Max Mobile</title>
+    <style>
+        body { margin: 0; overflow: hidden; touch-action: none; background: #000; font-family: Arial; }
+        
+        /* Giao diện Tâm súng */
+        #crosshair { 
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            width: 30px; height: 30px; border: 2px solid white; border-radius: 50%; pointer-events: none; 
+        }
+        #crosshair::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: red; border-radius: 50%; transform: translate(-50%, -50%); }
+
+        /* Các nút bấm Mobile */
+        .btn {
+            position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,0.7);
+            color: white; display: flex; align-items: center; justify-content: center;
+            user-select: none; font-weight: bold; background: rgba(0,0,0,0.4); font-size: 12px;
+        }
+        #shoot-btn { bottom: 60px; right: 30px; width: 100px; height: 100px; background: rgba(255,0,0,0.5); border: 3px solid white; font-size: 18px; }
+        #scope-btn { bottom: 70px; right: 140px; width: 70px; height: 70px; }
+        #jump-btn { bottom: 170px; right: 30px; width: 60px; height: 60px; }
+        #crouch-btn { bottom: 170px; right: 100px; width: 60px; height: 60px; }
+        #run-btn { top: 20px; left: 20px; width: 60px; height: 60px; border-radius: 10px; background: rgba(0,100,255,0.5); }
+        
+        #joystick-container { position: absolute; bottom: 40px; left: 40px; width: 120px; height: 120px; }
+    </style>
+</head>
+<body>
+    <div id="crosshair"></div>
+    <div id="shoot-btn" class="btn">BẮN</div>
+    <div id="scope-btn" class="btn">SCOPE</div>
+    <div id="jump-btn" class="btn">NHẢY</div>
+    <div id="crouch-btn" class="btn">NGỒI</div>
+    <div id="run-btn" class="btn">CHẠY</div>
+    <div id="joystick-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.9.0/nipplejs.min.js"></script>
+
+    <script>
+        // 1. Scene & Camera Setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb); // Bầu trời
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Ánh sáng
+        const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambient);
+        const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+        sun.position.set(10, 20, 10);
+        scene.add(sun);
+
+        // 2. Map (Mặt đất & Nhà)
+        const loader = new THREE.TextureLoader();
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshPhongMaterial({color: 0x348C31}));
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+
+        function addHouse(x, z) {
+            const house = new THREE.Group();
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 5, 6), new THREE.MeshPhongMaterial({color: 0xcccccc}));
+            wall.position.y = 2.5;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(5, 3, 4), new THREE.MeshPhongMaterial({color: 0x880000}));
+            roof.position.y = 6.5; roof.rotation.y = Math.PI/4;
+            house.add(wall, roof);
+            house.position.set(x, 0, z);
+            scene.add(house);
+        }
+        addHouse(15, -15); addHouse(-20, -10); addHouse(0, -30);
+
+        // 3. Nhân vật & Bot
+        const player = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1, 4, 8), new THREE.MeshPhongMaterial({color: 0x00ff00}));
+        body.position.y = 1;
+        player.add(body);
+        scene.add(player);
+
+        const bot = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1, 4, 8), new THREE.MeshPhongMaterial({color: 0xff0000}));
+        bot.position.set(5, 1, -10);
+        scene.add(bot);
+
+        // 4. Âm thanh (Audio)
+        camera.rotation.x += 0.05; // Súng giật nảy lên
+setTimeout(() => { camera.rotation.x -= 0.05; }, 50); // Trả về vị trí cũ
+// 1. Khai báo danh sách súng (Stats giống FF)
+const weapons = {
+    ak: {
+        name: "AK-47",
+        damage: 35,
+        speed: 0.1, // Giật mạnh hơn
+        sound: 'https://actions.google.com/sounds/v1/weapons/firearm_shotgun.ogg',
+        color: 0x555555 // Màu súng xám
+    },
+    mp40: {
+        name: "MP40",
+        damage: 15,
+        speed: 0.05, // Bắn cực nhanh
+        sound: 'https://actions.google.com/sounds/v1/weapons/automatic_gun_fire.ogg',
+        color: 0xffd700 // Màu súng vàng
+    }
+};
+
+let currentWeapon = weapons.ak;
+
+// 2. Tạo mô hình súng trên tay (Gắn vào Camera)
+const gunGeometry = new THREE.BoxGeometry(0.2, 0.2, 0.8);
+const gunMaterial = new THREE.MeshPhongMaterial({ color: currentWeapon.color });
+const gunMesh = new THREE.Mesh(gunGeometry, gunMaterial);
+gunMesh.position.set(0.4, -0.3, -0.8); // Đặt súng ở góc phải màn hình
+camera.add(gunMesh); // Súng đi theo camera
+scene.add(camera);
+
+// 3. Hàm Đổi Súng
+function switchWeapon(type) {
+    currentWeapon = weapons[type];
+    gunMesh.material.color.setHex(currentWeapon.color);
+    
+    // Đổi màu nút để biết đang chọn súng nào
+    document.getElementById('weapon-1').style.background = type === 'ak' ? 'rgba(255,165,0,0.7)' : 'rgba(0,0,0,0.4)';
+    document.getElementById('weapon-2').style.background = type === 'mp40' ? 'rgba(255,165,0,0.7)' : 'rgba(0,0,0,0.4)';
+    
+    // Hiệu ứng thay súng (súng giật nhẹ một cái)
+    gunMesh.position.y = -0.5;
+    setTimeout(() => { gunMesh.position.y = -0.3; }, 100);
+}
+
+// Gán sự kiện nhấn nút
+document.getElementById('weapon-1').ontouchstart = () => switchWeapon('ak');
+document.getElementById('weapon-2').ontouchstart = () => switchWeapon('mp40');
+
+// 4. Cập nhật logic BẮN
+const shootSound = new Audio(); // Tạo đối tượng audio trống
+
+document.getElementById('shoot-btn').ontouchstart = (e) => {
+    e.preventDefault();
+    
+    // Phát âm thanh theo súng đang chọn
+    shootSound.src = currentWeapon.sound;
+    shootSound.currentTime = 0;
+    shootSound.play();
+
+    // Hiệu ứng giật súng (Recoil)
+    gunMesh.position.z += 0.2;
+    setTimeout(() => { gunMesh.position.z -= 0.2; }, 50);
+
+    // Kiểm tra bắn trúng
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const intersects = raycaster.intersectObject(bot);
+    
+    if (intersects.length > 0) {
+        // Hiện hiệu ứng trúng đạn (màu trắng)
+        bot.material.color.set(0xffffff);
+        setTimeout(() => {
+            bot.material.color.set(0xff0000);
+            // Kẻ địch "văng" đi sau khi trúng đủ dame hoặc chết
+            bot.position.set(Math.random()*30-15, 1, Math.random()*-30);
+        }, 100);
+    }
+};
+// Tạo thêm một âm thanh nạp đạn
+const reloadSound = new Audio('https://proxy.duckduckgo.com/iu/?u=http%3A%2F%2Fwww.orangefreesounds.com%2Fwp-content%2Fuploads%2F2018%2F02%2FGun-reload-sound-effect.mp3');
+
+function switchWeapon(type) {
+    currentWeapon = weapons[type];
+    
+    // Phát tiếng nạp đạn rắc rắc khi đổi súng
+    reloadSound.currentTime = 0;
+    reloadSound.play();
+    
+    // ... các phần code đổi màu súng cũ ...
+}
+
+
+        // 5. Logic điều khiển
+        let moveData = { x: 0, y: 0 };
+        let isRunning = false;
+        let isCrouching = false;
+        let isScoped = false;
+        let velocityY = 0;
+        let isGrounded = true;
+
+        const joystick = nipplejs.create({ zone: document.getElementById('joystick-container'), mode: 'static', position: {left: '60px', bottom: '60px'}, color: 'white' });
+        joystick.on('move', (e, data) => { moveData = { x: data.vector.x, y: data.vector.y }; });
+        joystick.on('end', () => { moveData = { x: 0, y: 0 }; });
+
+        // Xoay Camera
+        let camY = 0;
+        window.addEventListener('touchmove', (e) => {
+            if(e.touches[0].clientX > window.innerWidth / 2) {
+                camY -= e.touches[0].deltaX * 0.005 || 0;
+            }
+        });
+
+        // Nút bấm Events
+        document.getElementById('run-btn').ontouchstart = () => isRunning = !isRunning;
+        document.getElementById('crouch-btn').ontouchstart = () => {
+            isCrouching = !isCrouching;
+            body.scale.y = isCrouching ? 0.6 : 1.0;
+        };
+        document.getElementById('jump-btn').ontouchstart = () => {
+            if(isGrounded) { velocityY = 0.15; isGrounded = false; }
+        };
+        document.getElementById('scope-btn').ontouchstart = () => {
+            isScoped = !isScoped;
+            camera.fov = isScoped ? 30 : 75; // Zoom in
+            camera.updateProjectionMatrix();
+        };
+
+        // BẮN
+        document.getElementById('shoot-btn').ontouchstart = (e) => {
+            e.preventDefault();
+            shootSound.currentTime = 0;
+            shootSound.play();
+            
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            if(raycaster.intersectObject(bot).length > 0) {
+                bot.position.set(Math.random()*20-10, 1, Math.random()*-20);
+            }
+        };
+
+        // 6. Game Loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Di chuyển
+            const speed = (isRunning ? 0.2 : 0.08) * (isCrouching ? 0.5 : 1);
+            const moveX = moveData.x * speed;
+            const moveZ = moveData.y * speed;
+
+            player.rotation.y = camY;
+            player.translateX(moveX);
+            player.translateZ(-moveZ);
+
+            // Trọng lực & Nhảy
+            player.position.y += velocityY;
+            if (player.position.y > 0) {
+                velocityY -= 0.008; // Trọng lực
+                isGrounded = false;
+            } else {
+                player.position.y = 0;
+                velocityY = 0;
+                isGrounded = true;
+            }
+
+            // Camera sau lưng (TPS)
+            const offset = new THREE.Vector3(0, isScoped ? 1.5 : 2.5, isScoped ? 2 : 5);
+            offset.applyQuaternion(player.quaternion);
+            camera.position.copy(player.position).add(offset);
+            camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
+
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+//<div id="gloo-btn" class="btn">BOM KEO</div>
+
+<style>
+    /* Thêm một chút trang trí cho nút Bom Keo vào phần <style> */
+    #gloo-btn {
+        bottom: 150px; 
+        right: 120px; 
+        background: rgba(0, 191, 255, 0.7); 
+        width: 70px; 
+        height: 70px;
+        font-size: 10px;
+    }
+</style>
+
+ 1. Khai báo mảng để quản lý các bức tường (để sau này nó tự biến mất)
+let glooWalls = [];
+
+// 2. Hàm tạo Bom Keo
+function placeGlooWall() {
+    // Tạo hình dáng bức tường (hơi cong một chút)
+    const geometry = new THREE.BoxGeometry(4, 2.5, 0.5);
+    const material = new THREE.MeshPhongMaterial({
+        color: 0x00ffff, 
+        transparent: true, 
+        opacity: 0.6,
+        emissive: 0x00aaaa // Làm tường phát sáng xanh
+    });
+    const wall = new THREE.Mesh(geometry, material);
+
+    // Tính toán vị trí: Đặt trước mặt người chơi 3 mét
+    // Chúng ta dựa vào hướng xoay (rotation) của camera/player
+    const distance = 3;
+    wall.position.set(
+        player.position.x + Math.sin(camera.rotation.y) * -distance,
+        1.25, // Chiều cao bằng một nửa chiều cao tường để nó chạm đất
+        player.position.z + Math.cos(camera.rotation.y) * -distance
+    );
+
+    // Xoay bức tường cùng hướng với người chơi
+    wall.rotation.y = camera.rotation.y;
+
+    scene.add(wall);
+    glooWalls.push(wall);
+
+    // Hiệu ứng âm thanh (nếu bạn muốn)
+    const glooSound = new Audio('https://actions.google.com/sounds/v1/science_fiction/force_field_hum.ogg');
+    glooSound.play();
+
+    // Sau 10 giây tường tự biến mất giống FF
+    setTimeout(() => {
+        scene.remove(wall);
+        glooWalls = glooWalls.filter(w => w !== wall);
+    }, 10000);
+}
+
+// 3. Gán sự kiện cho nút bấm
+document.getElementById('gloo-btn').ontouchstart = (e) => {
+    e.preventDefault();
+    placeGlooWall();
+};
+
+    <div id="crosshair"></div>
+
+    <div id="shoot-btn" class="btn">BẮN</div>
+    <div id="scope-btn" class="btn">SCOPE</div>
+    <div id="jump-btn" class="btn">NHẢY</div>
+    <div id="run-btn" class="btn">CHẠY</div>
+    <div id="crouch-btn" class="btn">NGỒI</div>
+
+    <div id="shop-btn" class="btn" onclick="toggleShop()">SHOP</div>
+    <div id="shop-ui">
+        <h3>CỬA HÀNG</h3>
+        <p>Tiền: <span id="money-txt">1000</span>$</p>
+        <button onclick="buyItem('AK-Rồng', 500)">Mua AK Rồng</button>
+        <button onclick="toggleShop()">ĐÓNG</button>
+    </div>
+
+    <div id="drive-btn" class="btn" style="display:none;">LÁI XE</div>
+
+    <div id="joystick-container"></div>
+
+    <script>
+        // Toàn bộ code JavaScript điều khiển xe, shop, bắn súng nằm ở đây...
+    </script>
+</body>
+div id="weapon-1" class="btn weapon-slot" style="top: 20px; right: 100px; width: 60px; height: 40px; border-radius: 5px; background: rgba(255,165,0,0.7);">AK</div>
+<div id="weapon-2" class="btn weapon-slot" style="top: 20px; right: 20px; width: 60px; height: 40px; border-radius: 5px; background: rgba(255,255,255,0.3);">MP40</div>
+
+</html>
